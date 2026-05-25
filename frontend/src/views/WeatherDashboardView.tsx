@@ -71,7 +71,6 @@ function buildDashboardCopy(language: Language) {
     },
     forecast: {
       heading: getLocalizedCopy('forecast.heading'),
-      getRainLabel: (value: string) => getLocalizedCopy('forecast.rain', { value }),
     },
     unavailableLabel: getLocalizedCopy('weatherValue.unavailable'),
   }
@@ -126,7 +125,6 @@ function WeatherDashboardResults({ dashboard, copy }: { dashboard: WeatherDashbo
         forecast={dashboard.report.forecast}
         unitSystem={dashboard.unitSystem}
         heading={copy.forecast.heading}
-        getRainLabel={copy.forecast.getRainLabel}
         unavailableLabel={copy.unavailableLabel}
       />
     </div>

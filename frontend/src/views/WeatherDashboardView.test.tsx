@@ -155,9 +155,17 @@ describe('WeatherDashboardView', () => {
     expect(screen.getByText('Wind')).toBeInTheDocument()
     expect(screen.getByText('Precipitation')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Seven-day forecast' })).toBeInTheDocument()
-    expect(screen.getAllByText(/2026-05-/)).toHaveLength(7)
-    expect(screen.getByText('21 °C / 12 °C')).toBeInTheDocument()
-    expect(screen.getByText('Rain 1.2 mm')).toBeInTheDocument()
+    const forecast = screen.getByRole('region', { name: 'Seven-day forecast' })
+    expect(within(forecast).getAllByRole('article')).toHaveLength(7)
+    expect(within(forecast).getByText('Thu')).toBeInTheDocument()
+    expect(within(forecast).getByText('21 °C / 12 °C')).toBeInTheDocument()
+    expect(within(forecast).getByRole('img', { name: 'Clear sky' })).toBeInTheDocument()
+    expect(within(forecast).getByRole('img', { name: 'Slight rain' })).toBeInTheDocument()
+    expect(within(forecast).queryByText(/2026-05-/)).not.toBeInTheDocument()
+    expect(within(forecast).queryByText('Rain 1.2 mm')).not.toBeInTheDocument()
+    expect(within(forecast).queryByText(/Precipitation/i)).not.toBeInTheDocument()
+    expect(within(forecast).queryByText('Clear sky')).not.toBeInTheDocument()
+    expect(within(forecast).queryByText('Slight rain')).not.toBeInTheDocument()
   })
 
   it('updates loaded dashboard labels to Spanish without changing provider data or making another request', async () => {
@@ -178,7 +186,11 @@ describe('WeatherDashboardView', () => {
     expect(screen.getByText('Viento')).toBeInTheDocument()
     expect(screen.getByText('Precipitacion')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Pronostico de siete dias' })).toBeInTheDocument()
-    expect(screen.getByText('Lluvia 1.2 mm')).toBeInTheDocument()
+    const forecast = screen.getByRole('region', { name: 'Pronostico de siete dias' })
+    expect(within(forecast).getAllByRole('article')).toHaveLength(7)
+    expect(within(forecast).getByRole('img', { name: 'Slight rain' })).toBeInTheDocument()
+    expect(within(forecast).queryByText('Lluvia 1.2 mm')).not.toBeInTheDocument()
+    expect(within(forecast).queryByText('Slight rain')).not.toBeInTheDocument()
     expect(screen.getByDisplayValue('Berlin')).toBeInTheDocument()
     expect(weatherApi.getWeatherByCity).toHaveBeenCalledTimes(1)
   })
@@ -200,20 +212,21 @@ describe('WeatherDashboardView', () => {
     expect(screen.getByText('7 mph')).toBeInTheDocument()
     expect(screen.getByText('0 in')).toBeInTheDocument()
     expect(screen.getByText('70 °F / 54 °F')).toBeInTheDocument()
-    expect(screen.getByText('Rain 0.05 in')).toBeInTheDocument()
+    expect(screen.queryByText('Rain 0.05 in')).not.toBeInTheDocument()
     expect(screen.getByText('61 %')).toBeInTheDocument()
     expect(screen.getAllByText('Partly cloudy').length).toBeGreaterThan(0)
     expect(screen.getByText('Berlin, Berlin, Germany')).toBeInTheDocument()
     expect(screen.queryByText('11 km/h')).not.toBeInTheDocument()
     expect(screen.queryByText('Rain 1.2 mm')).not.toBeInTheDocument()
+    expect(weatherApi.getWeatherByCity).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps unavailable forecast precipitation behavior in imperial units', async () => {
+  it('keeps unavailable forecast precipitation out of compact forecast cards', async () => {
     // Arrange
     const user = userEvent.setup()
     const report = createWeatherReportFixture({
       forecast: [
-        { date: '2026-05-21', weekday: 'Thu', highCelsius: 21, lowCelsius: 12, conditionLabel: 'Partly cloudy' },
+        { date: '2026-05-21', weekday: 'Thu', highCelsius: 21, lowCelsius: 12, conditionCode: 2, conditionLabel: 'Partly cloudy' },
       ],
     })
     const weatherApi = {
@@ -227,7 +240,10 @@ describe('WeatherDashboardView', () => {
     await searchForBerlin(user)
 
     // Assert
-    expect(screen.getByText('Rain Not reported')).toBeInTheDocument()
+    const forecast = screen.getByRole('region', { name: 'Seven-day forecast' })
+    expect(within(forecast).getByText('70 °F / 54 °F')).toBeInTheDocument()
+    expect(within(forecast).getByRole('img', { name: 'Partly cloudy' })).toBeInTheDocument()
+    expect(within(forecast).queryByText('Rain Not reported')).not.toBeInTheDocument()
   })
 
   it('keeps validation, loading, and empty states understandable with imperial selected', async () => {
