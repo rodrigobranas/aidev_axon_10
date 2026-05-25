@@ -34,6 +34,7 @@ describe('weather routes', () => {
         observedAt: '2026-05-21T10:00',
       },
       forecast: [],
+      hourlyTemperatures: [{ time: '2026-05-21T10:00', hour: '10:00', temperatureCelsius: 19 }],
       source: { provider: 'open-meteo' as const, retrievedAt: '2026-05-21T12:00:00.000Z' },
     };
     vi.mocked(weatherService.getWeatherByCity).mockResolvedValue(report);
@@ -44,6 +45,9 @@ describe('weather routes', () => {
     // Assert
     expect(response.status).toBe(200);
     expect(response.body.location.name).toBe('Berlin');
+    expect(response.body.hourlyTemperatures).toEqual([
+      { time: '2026-05-21T10:00', hour: '10:00', temperatureCelsius: 19 },
+    ]);
     expect(weatherService.getWeatherByCity).toHaveBeenCalledWith({ city: 'Berlin' });
   });
 
@@ -58,10 +62,12 @@ describe('weather routes', () => {
         humidityPercent: 60,
         windSpeedKmh: 10,
         precipitationMm: 0,
+        conditionCode: 2,
         conditionLabel: 'Partly cloudy',
         observedAt: '2026-05-21T10:00',
       },
       forecast: [],
+      hourlyTemperatures: [{ time: '2026-05-21T10:00', hour: '10:00', temperatureCelsius: 19 }],
       source: { provider: 'open-meteo', retrievedAt: forecast.current?.time ?? '' },
     });
 
@@ -73,6 +79,9 @@ describe('weather routes', () => {
     // Assert
     expect(response.status).toBe(200);
     expect(response.body.location.name).toBe('Current location');
+    expect(response.body.hourlyTemperatures).toEqual([
+      { time: '2026-05-21T10:00', hour: '10:00', temperatureCelsius: 19 },
+    ]);
     expect(weatherService.getWeatherByCoordinates).toHaveBeenCalledWith({ latitude: 52.52, longitude: 13.41 });
   });
 

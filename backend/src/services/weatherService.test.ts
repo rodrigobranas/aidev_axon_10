@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createForecastFixture, createLocationFixture } from '../test/weatherTestFixtures';
+import {
+  createForecastFixture,
+  createHourlyTemperaturesFixture,
+  createHourlyTimesFixture,
+  createLocationFixture,
+} from '../test/weatherTestFixtures';
 import { OpenMeteoClient } from './types/OpenMeteoClient';
 import { createWeatherService } from './weatherService';
 
@@ -35,7 +40,145 @@ describe('createWeatherService', () => {
     expect(report.current.conditionLabel).toBe('Partly cloudy');
     expect(report.forecast).toHaveLength(7);
     expect(report.forecast[0]).toMatchObject({ weekday: 'Thu', highCelsius: 21 });
+    expect(report.hourlyTemperatures).toHaveLength(24);
+    expect(report.hourlyTemperatures[0]).toEqual({
+      time: '2026-05-21T00:00',
+      hour: '00:00',
+      temperatureCelsius: 12,
+    });
+    expect(report.hourlyTemperatures[23]).toEqual({
+      time: '2026-05-21T23:00',
+      hour: '23:00',
+      temperatureCelsius: 23.5,
+    });
     expect(report.source.retrievedAt).toBe('2026-05-21T12:00:00.000Z');
+  });
+
+  it('normalizes only provider-local current-day hourly temperatures', async () => {
+    // Arrange
+    const forecast = createForecastFixture();
+    forecast.hourly = {
+      time: [
+        ...createHourlyTimesFixture('2026-05-20'),
+        ...createHourlyTimesFixture('2026-05-21'),
+        ...createHourlyTimesFixture('2026-05-22'),
+      ],
+      temperature_2m: [
+        ...createHourlyTemperaturesFixture().map((temperature) => temperature - 5),
+        ...createHourlyTemperaturesFixture(),
+        ...createHourlyTemperaturesFixture().map((temperature) => temperature + 5),
+      ],
+    };
+    vi.mocked(openMeteoClient.searchLocations).mockResolvedValue([createLocationFixture()]);
+    vi.mocked(openMeteoClient.getForecast).mockResolvedValue(forecast);
+    const service = createWeatherService({ openMeteoClient });
+
+    // Act
+    const report = await service.getWeatherByCity({ city: 'Berlin' });
+
+    // Assert
+    expect(report.hourlyTemperatures).toHaveLength(24);
+    expect(report.hourlyTemperatures.map((temperature) => temperature.time)).toEqual(createHourlyTimesFixture());
+    expect(report.hourlyTemperatures[0].temperatureCelsius).toBe(12);
+    expect(report.hourlyTemperatures[23].temperatureCelsius).toBe(23.5);
+  });
+
+  it('keeps weather data valid when hourly provider data is missing', async () => {
+    // Arrange
+    const forecast = createForecastFixture();
+    delete forecast.hourly;
+    vi.mocked(openMeteoClient.searchLocations).mockResolvedValue([createLocationFixture()]);
+    vi.mocked(openMeteoClient.getForecast).mockResolvedValue(forecast);
+    const service = createWeatherService({ openMeteoClient });
+
+    // Act
+    const report = await service.getWeatherByCity({ city: 'Berlin' });
+
+    // Assert
+    expect(report.current.conditionLabel).toBe('Partly cloudy');
+    expect(report.forecast).toHaveLength(7);
+    expect(report.hourlyTemperatures).toEqual([]);
+  });
+
+  it('keeps weather data valid when hourly arrays are mismatched', async () => {
+    // Arrange
+    const forecast = createForecastFixture();
+    forecast.hourly?.temperature_2m?.pop();
+    vi.mocked(openMeteoClient.searchLocations).mockResolvedValue([createLocationFixture()]);
+    vi.mocked(openMeteoClient.getForecast).mockResolvedValue(forecast);
+    const service = createWeatherService({ openMeteoClient });
+
+    // Act
+    const report = await service.getWeatherByCity({ city: 'Berlin' });
+
+    // Assert
+    expect(report.current.conditionLabel).toBe('Partly cloudy');
+    expect(report.forecast).toHaveLength(7);
+    expect(report.hourlyTemperatures).toEqual([]);
+  });
+
+  it('keeps weather data valid when current-day hourly arrays are short', async () => {
+    // Arrange
+    const forecast = createForecastFixture();
+    forecast.hourly = {
+      time: createHourlyTimesFixture().slice(0, 23),
+      temperature_2m: createHourlyTemperaturesFixture().slice(0, 23),
+    };
+    vi.mocked(openMeteoClient.searchLocations).mockResolvedValue([createLocationFixture()]);
+    vi.mocked(openMeteoClient.getForecast).mockResolvedValue(forecast);
+    const service = createWeatherService({ openMeteoClient });
+
+    // Act
+    const report = await service.getWeatherByCity({ city: 'Berlin' });
+
+    // Assert
+    expect(report.current.conditionLabel).toBe('Partly cloudy');
+    expect(report.forecast).toHaveLength(7);
+    expect(report.hourlyTemperatures).toEqual([]);
+  });
+
+  it('keeps weather data valid when current-day hourly timestamps are malformed', async () => {
+    // Arrange
+    const forecast = createForecastFixture();
+    const times = createHourlyTimesFixture();
+    times[12] = '2026-05-21 12:00';
+    forecast.hourly = {
+      time: times,
+      temperature_2m: createHourlyTemperaturesFixture(),
+    };
+    vi.mocked(openMeteoClient.searchLocations).mockResolvedValue([createLocationFixture()]);
+    vi.mocked(openMeteoClient.getForecast).mockResolvedValue(forecast);
+    const service = createWeatherService({ openMeteoClient });
+
+    // Act
+    const report = await service.getWeatherByCity({ city: 'Berlin' });
+
+    // Assert
+    expect(report.current.conditionLabel).toBe('Partly cloudy');
+    expect(report.forecast).toHaveLength(7);
+    expect(report.hourlyTemperatures).toEqual([]);
+  });
+
+  it('keeps weather data valid when hourly temperatures are non-numeric', async () => {
+    // Arrange
+    const forecast = createForecastFixture();
+    const temperatures: unknown[] = createHourlyTemperaturesFixture();
+    temperatures[12] = 'warm';
+    forecast.hourly = {
+      time: createHourlyTimesFixture(),
+      temperature_2m: temperatures,
+    };
+    vi.mocked(openMeteoClient.searchLocations).mockResolvedValue([createLocationFixture()]);
+    vi.mocked(openMeteoClient.getForecast).mockResolvedValue(forecast);
+    const service = createWeatherService({ openMeteoClient });
+
+    // Act
+    const report = await service.getWeatherByCity({ city: 'Berlin' });
+
+    // Assert
+    expect(report.current.conditionLabel).toBe('Partly cloudy');
+    expect(report.forecast).toHaveLength(7);
+    expect(report.hourlyTemperatures).toEqual([]);
   });
 
   it('rejects an empty city as a business error', async () => {

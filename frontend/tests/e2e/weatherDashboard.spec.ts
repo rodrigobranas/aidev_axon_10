@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cityWeatherReportFixture, forecastDayCount } from './weatherReportFixture'
+import { cityWeatherReportFixture, forecastDayCount, hourlyTemperatureEntryCount } from './weatherReportFixture'
 
 const cityWeatherEndpoint = 'http://localhost:3000/city-weather-reports**'
 const coordinateWeatherEndpoint = 'http://localhost:3000/coordinate-weather-reports**'
@@ -71,7 +71,33 @@ async function searchForBerlin(page: Page) {
   await expect(page.getByText('Berlin, Berlin, Germany', { exact: true })).toBeVisible()
 }
 
+async function expectCurrentChartForecastOrder(page: Page) {
+  const isOrdered = await page.evaluate(() => {
+    const sections = Array.from(document.querySelectorAll('section'))
+    const current = sections.find((section) => section.textContent?.includes('Berlin, Berlin, Germany'))
+    const chart = document.querySelector('#hourly-temperature-chart-heading')?.closest('section')
+    const forecast = document.querySelector('#forecast-heading')?.closest('section')
+
+    return Boolean(
+      current
+      && chart
+      && forecast
+      && current.compareDocumentPosition(chart) === Node.DOCUMENT_POSITION_FOLLOWING
+      && chart.compareDocumentPosition(forecast) === Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
+  expect(isOrdered).toBe(true)
+}
+
 test.describe('Weather dashboard', () => {
+  test('uses an updated mocked weather response with hourly temperatures', () => {
+    // Arrange / Act / Assert
+    expect(cityWeatherReportFixture.hourlyTemperatures).toHaveLength(hourlyTemperatureEntryCount)
+    expect(cityWeatherReportFixture.hourlyTemperatures[0]).toMatchObject({ time: '2026-05-21T00:00', hour: '00:00' })
+    expect(cityWeatherReportFixture.hourlyTemperatures[hourlyTemperatureEntryCount - 1]).toMatchObject({ time: '2026-05-21T23:00', hour: '23:00' })
+  })
+
   test('selects metric by default before a search', async ({ page }) => {
     // Arrange
     await page.goto('/')
@@ -127,6 +153,8 @@ test.describe('Weather dashboard', () => {
     await expect(page.getByText('Humidity')).toBeVisible()
     await expect(page.getByText('Wind')).toBeVisible()
     await expect(page.getByText('Precipitation')).toBeVisible()
+    await expect(page.getByRole('heading', { name: "Today's hourly forecast" })).toBeVisible()
+    await expect(page.getByLabel('Temperature at 10:00: 13 °C')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Seven-day forecast' })).toBeVisible()
     const forecast = page.getByRole('region', { name: 'Seven-day forecast' })
     await expect(forecast.locator('article')).toHaveCount(forecastDayCount)
@@ -137,6 +165,7 @@ test.describe('Weather dashboard', () => {
     await expect(forecast.getByText(/2026-05-/)).toHaveCount(0)
     await expect(forecast.getByText('Rain 1.2 mm', { exact: true })).toHaveCount(0)
     await expect(forecast.getByText('Slight rain', { exact: true })).toHaveCount(0)
+    await expectCurrentChartForecastOrder(page)
   })
 
   test('switches loaded weather and forecast values to imperial without another search', async ({ page }) => {
@@ -152,6 +181,7 @@ test.describe('Weather dashboard', () => {
     await expect(page.getByRole('radio', { name: 'Imperial' })).toBeChecked()
     await expect(page.getByText('67 °F', { exact: true })).toBeVisible()
     await expect(page.getByText('66 °F', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Temperature at 10:00: 55 °F')).toBeVisible()
     await expect(page.getByText('7 mph', { exact: true })).toBeVisible()
     await expect(page.getByText('70 °F / 54 °F', { exact: true })).toBeVisible()
     await expect(page.getByText('Rain 0.05 in', { exact: true })).toHaveCount(0)
@@ -175,6 +205,8 @@ test.describe('Weather dashboard', () => {
     await expect(page.getByText('Humedad')).toBeVisible()
     await expect(page.getByText('Viento')).toBeVisible()
     await expect(page.getByText('Precipitacion')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Pronostico por hora de hoy' })).toBeVisible()
+    await expect(page.getByLabel('Temperatura a las 10:00: 13 °C')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Pronostico de siete dias' })).toBeVisible()
     const forecast = page.getByRole('region', { name: 'Pronostico de siete dias' })
     await expect(forecast.locator('article')).toHaveCount(forecastDayCount)
@@ -252,6 +284,7 @@ test.describe('Weather dashboard', () => {
     await page.getByRole('button', { name: 'Buscar' }).click()
 
     // Assert
+    await expect(page.getByRole('heading', { name: 'Pronostico por hora de hoy' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Pronostico de siete dias' })).toBeVisible()
     await expectPageToAvoidHorizontalOverflow(page)
 
