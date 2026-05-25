@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { WeatherApi } from '@/types/weather'
 import { createWeatherReportFixture } from '@/test/weatherFixtures'
 import { WeatherDashboardView } from './WeatherDashboardView'
+import { buildDashboardCopy } from './weatherDashboardCopy'
 
 function createWeatherApiMock(): WeatherApi {
   return {
@@ -19,6 +20,28 @@ async function searchForBerlin(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('WeatherDashboardView', () => {
+  it('builds English chart copy for future hourly rendering', () => {
+    // Arrange / Act
+    const copy = buildDashboardCopy('en')
+
+    // Assert
+    expect(copy.chart.heading).toBe("Today's hourly forecast")
+    expect(copy.chart.summary).toBe('24-hour temperature forecast for the current day.')
+    expect(copy.chart.unavailableMessage).toBe('Hourly temperature data is not available for this location.')
+    expect(copy.chart.getPointLabel({ hour: '10:00', temperature: '19 °C' })).toBe('Temperature at 10:00: 19 °C')
+  })
+
+  it('builds Spanish chart copy for future hourly rendering', () => {
+    // Arrange / Act
+    const copy = buildDashboardCopy('es')
+
+    // Assert
+    expect(copy.chart.heading).toBe('Pronostico por hora de hoy')
+    expect(copy.chart.summary).toBe('Pronostico de temperatura de 24 horas para el dia actual.')
+    expect(copy.chart.unavailableMessage).toBe('Los datos de temperatura por hora no estan disponibles para esta ubicacion.')
+    expect(copy.chart.getPointLabel({ hour: '10:00', temperature: '19 °C' })).toBe('Temperatura a las 10:00: 19 °C')
+  })
+
   it('renders English dashboard copy and language control by default', () => {
     // Arrange
     const weatherApi = createWeatherApiMock()
@@ -160,6 +183,24 @@ describe('WeatherDashboardView', () => {
     expect(screen.getByText('Rain 1.2 mm')).toBeInTheDocument()
   })
 
+  it('renders current summary before the hourly chart and the hourly chart before the seven-day forecast', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const weatherApi = createWeatherApiMock()
+    render(<WeatherDashboardView weatherApi={weatherApi} />)
+
+    // Act
+    await searchForBerlin(user)
+
+    // Assert
+    const currentSection = screen.getByText('Berlin, Berlin, Germany').closest('section')
+    const chartSection = screen.getByRole('heading', { name: "Today's hourly forecast" }).closest('section')
+    const forecastSection = screen.getByRole('heading', { name: 'Seven-day forecast' }).closest('section')
+
+    expect(currentSection?.compareDocumentPosition(chartSection as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(chartSection?.compareDocumentPosition(forecastSection as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('updates loaded dashboard labels to Spanish without changing provider data or making another request', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -178,8 +219,30 @@ describe('WeatherDashboardView', () => {
     expect(screen.getByText('Viento')).toBeInTheDocument()
     expect(screen.getByText('Precipitacion')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Pronostico de siete dias' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pronostico por hora de hoy' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Temperatura a las 10:00: 13 °C')).toBeInTheDocument()
     expect(screen.getByText('Lluvia 1.2 mm')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Berlin')).toBeInTheDocument()
+    expect(weatherApi.getWeatherByCity).toHaveBeenCalledTimes(1)
+  })
+
+  it('switches loaded dashboard units and language without another weather request', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const weatherApi = createWeatherApiMock()
+    render(<WeatherDashboardView weatherApi={weatherApi} />)
+    await searchForBerlin(user)
+
+    // Act
+    await user.click(screen.getByRole('radio', { name: 'Imperial' }))
+    await user.click(screen.getByRole('button', { name: 'ES' }))
+
+    // Assert
+    expect(screen.getByRole('radio', { name: 'Imperial' })).toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Pronostico local' })).toBeInTheDocument()
+    expect(screen.getByText('67 °F')).toBeInTheDocument()
+    expect(screen.getByLabelText('Temperatura a las 10:00: 55 °F')).toBeInTheDocument()
+    expect(screen.getByText('Lluvia 0.05 in')).toBeInTheDocument()
     expect(weatherApi.getWeatherByCity).toHaveBeenCalledTimes(1)
   })
 
@@ -200,6 +263,7 @@ describe('WeatherDashboardView', () => {
     expect(screen.getByText('7 mph')).toBeInTheDocument()
     expect(screen.getByText('0 in')).toBeInTheDocument()
     expect(screen.getByText('70 °F / 54 °F')).toBeInTheDocument()
+    expect(screen.getByLabelText('Temperature at 10:00: 55 °F')).toBeInTheDocument()
     expect(screen.getByText('Rain 0.05 in')).toBeInTheDocument()
     expect(screen.getByText('61 %')).toBeInTheDocument()
     expect(screen.getAllByText('Partly cloudy').length).toBeGreaterThan(0)
@@ -228,6 +292,26 @@ describe('WeatherDashboardView', () => {
 
     // Assert
     expect(screen.getByText('Rain Not reported')).toBeInTheDocument()
+  })
+
+  it('shows an unavailable hourly chart state without hiding current weather or forecast', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const report = createWeatherReportFixture({ hourlyTemperatures: [] })
+    const weatherApi = {
+      getWeatherByCity: vi.fn().mockResolvedValue(report),
+      getWeatherByCoordinates: vi.fn().mockResolvedValue(report),
+    } satisfies WeatherApi
+    render(<WeatherDashboardView weatherApi={weatherApi} />)
+
+    // Act
+    await searchForBerlin(user)
+
+    // Assert
+    expect(screen.getByText('Berlin, Berlin, Germany')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "Today's hourly forecast" })).toBeInTheDocument()
+    expect(screen.getByText('Hourly temperature data is not available for this location.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Seven-day forecast' })).toBeInTheDocument()
   })
 
   it('keeps validation, loading, and empty states understandable with imperial selected', async () => {

@@ -1,6 +1,16 @@
 import { GeocodingLocation } from '../services/types/GeocodingLocation';
 import { OpenMeteoForecast } from '../services/types/OpenMeteoForecast';
 
+const hourlyRecordCount = 24;
+
+export function createHourlyTimesFixture(date = '2026-05-21') {
+  return Array.from({ length: hourlyRecordCount }, (_, hour) => `${date}T${String(hour).padStart(2, '0')}:00`);
+}
+
+export function createHourlyTemperaturesFixture() {
+  return Array.from({ length: hourlyRecordCount }, (_, hour) => 12 + hour * 0.5);
+}
+
 export function createLocationFixture(): GeocodingLocation {
   return {
     id: 1,
@@ -34,6 +44,10 @@ export function createForecastFixture(): OpenMeteoForecast {
       precipitation_probability_max: [10, 20, 30, 40, 25, 15, 5],
       precipitation_sum: [0, 1.2, 0.4, 3.1, 0, 0, 0],
       weather_code: [2, 3, 61, 63, 1, 0, 2],
+    },
+    hourly: {
+      time: createHourlyTimesFixture(),
+      temperature_2m: createHourlyTemperaturesFixture(),
     },
   };
 }

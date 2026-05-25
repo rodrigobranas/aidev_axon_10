@@ -7,7 +7,7 @@ import tsParser from '@typescript-eslint/parser'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'playwright-report', 'test-results']),
+  globalIgnores(['coverage', 'dist', 'playwright-report', 'test-results']),
   {
     files: ['playwright.config.ts', 'vite.config.ts'],
     languageOptions: {

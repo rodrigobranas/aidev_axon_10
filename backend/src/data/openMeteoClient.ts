@@ -25,6 +25,7 @@ const dailyVariables = [
   'precipitation_sum',
   'weather_code',
 ].join(',');
+const hourlyVariables = ['temperature_2m'].join(',');
 
 interface GeocodingResponse {
   results?: GeocodingLocation[];
@@ -76,6 +77,7 @@ export function createOpenMeteoClient(): OpenMeteoClient {
         longitude: input.longitude,
         current: currentVariables,
         daily: dailyVariables,
+        hourly: hourlyVariables,
         forecast_days: forecastDays,
         timezone: 'auto',
       });

@@ -1,6 +1,7 @@
 import { CoordinateWeatherInput } from './types/CoordinateWeatherInput';
 import { DailyForecast } from './types/DailyForecast';
 import { GeocodingLocation } from './types/GeocodingLocation';
+import { HourlyTemperature } from './types/HourlyTemperature';
 import { OpenMeteoClient } from './types/OpenMeteoClient';
 import { OpenMeteoForecast } from './types/OpenMeteoForecast';
 import { WeatherLocation } from './types/WeatherLocation';
@@ -14,6 +15,10 @@ const minLatitude = -90;
 const maxLatitude = 90;
 const minLongitude = -180;
 const maxLongitude = 180;
+const hourlyRecordCount = 24;
+const timestampDateLength = 10;
+const timestampHourStart = 11;
+const timestampHourEnd = 16;
 const weekdayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
 
 interface CreateWeatherServiceInput {
@@ -129,11 +134,61 @@ function createForecastDays(forecast: OpenMeteoForecast) {
   return Array.from({ length: forecastLength }, (_, index) => createDailyForecast(forecast, index));
 }
 
+function getTimestampDate(timestamp: string) {
+  return timestamp.slice(0, timestampDateLength);
+}
+
+function getTimestampHour(timestamp: string) {
+  return timestamp.slice(timestampHourStart, timestampHourEnd);
+}
+
+function isExpectedHourlyTimestamp(timestamp: string, date: string, hour: number) {
+  return timestamp === `${date}T${String(hour).padStart(2, '0')}:00`;
+}
+
+function createHourlyTemperature(time: string, temperature: unknown): HourlyTemperature | undefined {
+  if (typeof temperature !== 'number' || Number.isNaN(temperature)) return undefined;
+
+  return {
+    time,
+    hour: getTimestampHour(time),
+    temperatureCelsius: temperature,
+  };
+}
+
+function isHourlyTemperature(value: HourlyTemperature | undefined): value is HourlyTemperature {
+  return value !== undefined;
+}
+
+function createHourlyTemperatures(forecast: OpenMeteoForecast, currentObservedAt: string): HourlyTemperature[] {
+  const hourly = forecast.hourly;
+  const targetDate = getTimestampDate(currentObservedAt);
+  const times = hourly?.time;
+  const temperatures = hourly?.temperature_2m;
+  if (!Array.isArray(times) || !Array.isArray(temperatures)) return [];
+  if (times.length !== temperatures.length) return [];
+
+  const currentDayRecords = times
+    .map((time, index) => ({ time, temperature: temperatures[index] }))
+    .filter((record) => getTimestampDate(record.time) === targetDate);
+  if (currentDayRecords.length !== hourlyRecordCount) return [];
+  if (!currentDayRecords.every((record, hour) => isExpectedHourlyTimestamp(record.time, targetDate, hour))) return [];
+
+  const hourlyTemperatures = currentDayRecords.map((record) => createHourlyTemperature(record.time, record.temperature));
+
+  if (!hourlyTemperatures.every(isHourlyTemperature)) return [];
+
+  return hourlyTemperatures;
+}
+
 function createWeatherReport(location: WeatherLocation, forecast: OpenMeteoForecast): WeatherReport {
+  const current = createCurrentWeather(forecast);
+
   return {
     location: { ...location, timezone: location.timezone ?? forecast.timezone },
-    current: createCurrentWeather(forecast),
+    current,
     forecast: createForecastDays(forecast),
+    hourlyTemperatures: createHourlyTemperatures(forecast, current.observedAt),
     source: {
       provider: 'open-meteo',
       retrievedAt: new Date().toISOString(),

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createWeatherReportFixture } from '@/test/weatherFixtures'
 import { weatherApi, WeatherApiError } from './weatherApi'
 
 describe('weatherApi', () => {
@@ -20,6 +21,40 @@ describe('weatherApi', () => {
 
     // Assert
     expect(fetchMock).toHaveBeenCalledWith('http://localhost:3000/city-weather-reports?city=Berlin', expect.objectContaining({ headers: { Accept: 'application/json' } }))
+  })
+
+  it('preserves hourly temperatures from a city weather response', async () => {
+    // Arrange
+    const report = createWeatherReportFixture()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(report), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    // Act
+    const response = await weatherApi.getWeatherByCity('Berlin')
+
+    // Assert
+    expect(response.hourlyTemperatures).toEqual(report.hourlyTemperatures)
+  })
+
+  it('preserves hourly temperatures from a coordinate weather response', async () => {
+    // Arrange
+    const report = createWeatherReportFixture()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(report), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    // Act
+    const response = await weatherApi.getWeatherByCoordinates({ latitude: 52.52, longitude: 13.41 })
+
+    // Assert
+    expect(response.hourlyTemperatures).toEqual(report.hourlyTemperatures)
   })
 
   it('maps backend business errors to WeatherApiError', async () => {

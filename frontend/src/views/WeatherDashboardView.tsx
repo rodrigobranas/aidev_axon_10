@@ -5,13 +5,14 @@ import { EmptyWeatherState } from '@/components/weather/EmptyWeatherState'
 import { ErrorWeatherState } from '@/components/weather/ErrorWeatherState'
 import { ForecastList } from '@/components/weather/ForecastList'
 import { GeolocationButton } from '@/components/weather/GeolocationButton'
+import { HourlyTemperatureChart } from '@/components/weather/HourlyTemperatureChart'
 import { WeatherHeader } from '@/components/weather/WeatherHeader'
 import { LoadingWeatherState } from '@/components/weather/LoadingWeatherState'
 import { UnitSystemToggle } from '@/components/weather/UnitSystemToggle'
 import { useDocumentLanguage } from '@/hooks/useDocumentLanguage'
 import { useWeatherDashboard } from '@/hooks/useWeatherDashboard'
-import type { Language, TranslationKey, TranslationValues, WeatherApi } from '@/types/weather'
-import { translateWeather } from '@/utils/weatherTranslation'
+import type { WeatherApi } from '@/types/weather'
+import { buildDashboardCopy } from './weatherDashboardCopy'
 
 interface WeatherDashboardViewProps {
   weatherApi?: WeatherApi
@@ -19,63 +20,6 @@ interface WeatherDashboardViewProps {
 
 type WeatherDashboardController = ReturnType<typeof useWeatherDashboard>
 type WeatherDashboardCopy = ReturnType<typeof buildDashboardCopy>
-
-function getCopy(input: { language: Language; key: TranslationKey; values?: TranslationValues }) {
-  return translateWeather(input)
-}
-
-function buildDashboardCopy(language: Language) {
-  const getLocalizedCopy = (key: TranslationKey, values?: TranslationValues) => getCopy({ language, key, values })
-  const englishLanguageName = getLocalizedCopy('app.languageName.english')
-  const spanishLanguageName = getLocalizedCopy('app.languageName.spanish')
-  const activeLanguageName = language === 'en' ? englishLanguageName : spanishLanguageName
-
-  return {
-    header: {
-      eyebrow: getLocalizedCopy('header.eyebrow'),
-      title: getLocalizedCopy('header.title'),
-      subtitle: getLocalizedCopy('header.subtitle'),
-      languageLabel: getLocalizedCopy('languageToggle.label'),
-      languageEnglish: getLocalizedCopy('languageToggle.optionEnglish'),
-      languageSpanish: getLocalizedCopy('languageToggle.optionSpanish'),
-      currentLanguageText: getLocalizedCopy('languageToggle.current', { language: activeLanguageName }),
-    },
-    search: {
-      label: getLocalizedCopy('search.label'),
-      placeholder: getLocalizedCopy('search.placeholder'),
-      action: getLocalizedCopy('search.action'),
-    },
-    geolocation: {
-      action: getLocalizedCopy('geolocation.action'),
-      locating: getLocalizedCopy('geolocation.locating'),
-    },
-    unitSystem: {
-      label: getLocalizedCopy('unitSystem.label'),
-      metric: getLocalizedCopy('unitSystem.metric'),
-      imperial: getLocalizedCopy('unitSystem.imperial'),
-    },
-    state: {
-      emptyTitle: getLocalizedCopy('state.emptyTitle'),
-      emptyDescription: getLocalizedCopy('state.emptyDescription'),
-      loadingTitle: getLocalizedCopy('state.loadingTitle'),
-      errorTitle: getLocalizedCopy('error.title'),
-    },
-    current: {
-      getUpdatedLabel: (time: string) => getLocalizedCopy('current.updated', { time }),
-      metricLabels: {
-        feelsLike: getLocalizedCopy('metric.feelsLike'),
-        humidity: getLocalizedCopy('metric.humidity'),
-        wind: getLocalizedCopy('metric.wind'),
-        precipitation: getLocalizedCopy('metric.precipitation'),
-      },
-    },
-    forecast: {
-      heading: getLocalizedCopy('forecast.heading'),
-      getRainLabel: (value: string) => getLocalizedCopy('forecast.rain', { value }),
-    },
-    unavailableLabel: getLocalizedCopy('weatherValue.unavailable'),
-  }
-}
 
 function WeatherDashboardControls({ dashboard, copy, cityError }: { dashboard: WeatherDashboardController; copy: WeatherDashboardCopy; cityError?: string }) {
   return (
@@ -121,6 +65,15 @@ function WeatherDashboardResults({ dashboard, copy }: { dashboard: WeatherDashbo
         getUpdatedLabel={copy.current.getUpdatedLabel}
         metricLabels={copy.current.metricLabels}
         unavailableLabel={copy.unavailableLabel}
+      />
+      <HourlyTemperatureChart
+        hourlyTemperatures={dashboard.report.hourlyTemperatures}
+        unitSystem={dashboard.unitSystem}
+        heading={copy.chart.heading}
+        summary={copy.chart.summary}
+        unavailableMessage={copy.chart.unavailableMessage}
+        unavailableLabel={copy.unavailableLabel}
+        getPointLabel={copy.chart.getPointLabel}
       />
       <ForecastList
         forecast={dashboard.report.forecast}

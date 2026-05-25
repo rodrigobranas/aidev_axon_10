@@ -1,4 +1,17 @@
 export const forecastDayCount = 7
+export const hourlyTemperatureEntryCount = 24
+
+const firstHourlyTemperature = 11
+
+export const hourlyTemperatureFixtures = Array.from({ length: hourlyTemperatureEntryCount }, (_entry, hourIndex) => {
+  const hour = hourIndex.toString().padStart(2, '0')
+
+  return {
+    time: `2026-05-21T${hour}:00`,
+    hour: `${hour}:00`,
+    temperatureCelsius: firstHourlyTemperature + Math.round(Math.sin(hourIndex / 3) * 4 + hourIndex / 4),
+  }
+})
 
 export const cityWeatherReportFixture = {
   location: {
@@ -28,6 +41,7 @@ export const cityWeatherReportFixture = {
     { date: '2026-05-26', weekday: 'Tue', highCelsius: 24, lowCelsius: 14, precipitationMm: 0, conditionLabel: 'Clear sky' },
     { date: '2026-05-27', weekday: 'Wed', highCelsius: 23, lowCelsius: 15, precipitationMm: 0, conditionLabel: 'Partly cloudy' },
   ],
+  hourlyTemperatures: hourlyTemperatureFixtures,
   source: {
     provider: 'open-meteo',
     retrievedAt: '2026-05-21T10:01:00.000Z',

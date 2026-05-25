@@ -19,4 +19,8 @@ export interface OpenMeteoForecast {
     precipitation_sum?: number[];
     weather_code?: number[];
   };
+  hourly?: {
+    time?: string[];
+    temperature_2m?: unknown[];
+  };
 }
