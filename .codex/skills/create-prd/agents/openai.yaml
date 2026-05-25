@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create PRD"
+  short_description: "Create standardized product requirements documents."
+  default_prompt: "Create a PRD for a feature request using the project PRD workflow."

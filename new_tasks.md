@@ -1,0 +1,4 @@
+- Improve 7-day forecast to have the weather icon (sunny, cloudy, rainny, etc), also don't need the date and don't need how many rain mm or "clear sky", etc... only the icon and max min temperature
+- Create a chart the shows the current day hourly temperature, like the hours on x-axis and temperature on y-axis, only for the current day. Place it before 7-day forecast on screen, after the main panel
+- Add precipitation to the chart
+- Click on each day and render the chart for that day

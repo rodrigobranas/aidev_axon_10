@@ -1,0 +1,5 @@
+export type WeatherErrorCode =
+  | 'CITY_REQUIRED'
+  | 'CITY_NOT_FOUND'
+  | 'INVALID_COORDINATES'
+  | 'WEATHER_PROVIDER_UNAVAILABLE';

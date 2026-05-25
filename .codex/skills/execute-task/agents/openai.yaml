@@ -1,0 +1,4 @@
+interface:
+  display_name: "Execute Task"
+  short_description: "Execute the next implementation task from project task files."
+  default_prompt: "Execute the next available implementation task using the project PRD, Tech Spec, task file, rules, and skills."

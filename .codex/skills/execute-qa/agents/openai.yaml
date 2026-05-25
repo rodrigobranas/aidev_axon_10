@@ -1,0 +1,4 @@
+interface:
+  display_name: "Execute QA"
+  short_description: "Validate implemented features against PRD, Tech Spec, and tasks."
+  default_prompt: "Run QA for an implemented feature using the project PRD, Tech Spec, task files, Playwright MCP, and QA workflow."

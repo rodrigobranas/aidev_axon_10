@@ -1,0 +1,4 @@
+interface:
+  display_name: "Execute Review"
+  short_description: "Review project implementation changes."
+  default_prompt: "Run a code review for project changes using the project Tech Spec, task files, rules, skills, and review workflow."

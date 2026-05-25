@@ -1,0 +1,4 @@
+interface:
+  display_name: "Execute Bugfix"
+  short_description: "Fix documented bugs and update QA artifacts."
+  default_prompt: "Fix all bugs documented for a feature using the project bugfix workflow, regression tests, and QA artifact updates."

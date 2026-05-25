@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Tech Spec"
+  short_description: "Create standardized technical specifications from PRDs."
+  default_prompt: "Create a technical specification from an existing PRD using the project Tech Spec workflow."

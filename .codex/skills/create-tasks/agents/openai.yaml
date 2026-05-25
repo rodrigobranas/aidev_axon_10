@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Tasks"
+  short_description: "Create implementation task files from PRDs and tech specs."
+  default_prompt: "Create implementation tasks from an existing PRD and Tech Spec using the project task workflow."
