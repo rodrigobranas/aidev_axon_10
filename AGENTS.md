@@ -65,7 +65,3 @@ For a production-style build and start:
 npm run build
 npm start
 ```
-
-##
-
-Worktree
