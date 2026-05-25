@@ -68,4 +68,4 @@ npm start
 
 ##
 
-All communication must be done in spanish
+All communication must be done in english
